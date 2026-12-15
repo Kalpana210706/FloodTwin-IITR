@@ -1,5 +1,6 @@
 """Shared models for geospatial dataset validation."""
 
+from .api import validate_dataset
 from .models import (
     DatasetInfo,
     SCHEMA_VERSION,
@@ -10,6 +11,7 @@ from .models import (
 )
 
 __all__ = [
+    "validate_dataset",
     "DatasetInfo",
     "SCHEMA_VERSION",
     "ValidationIssue",

@@ -26,3 +26,26 @@ fields (including licence terms) and untouched template values are warnings.
 Invalid dates, SHA-256 syntax, and documented list fields are errors. It does
 not enforce a target CRS, resolution, licence choice, or other project-specific
 dataset value.
+
+### Unified entry point
+
+Use the package-level `validate_dataset` function when the input type is known:
+
+```python
+from geospatial.validation import validate_dataset
+
+raster_report = validate_dataset("data/raw/dem.tif", input_type="raster")
+vector_report = validate_dataset(
+    "data/raw/rivers.gpkg", input_type="vector", layer="rivers"
+)
+
+# Pass a mapping already loaded by the application to avoid a YAML dependency.
+manifest_report = validate_dataset(
+    {"dataset_id": "dem-2025", "name": "Elevation"},
+    input_type="manifest",
+)
+```
+
+All three calls return the shared `ValidationReport`. The `layer` argument is
+only accepted for vector inputs. The dispatcher imports Rasterio, Fiona, and
+Shapely only when the corresponding validator is selected.
