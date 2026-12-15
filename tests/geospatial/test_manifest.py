@@ -156,6 +156,18 @@ class ManifestValidationTests(unittest.TestCase):
 
         self.assertEqual(report.status, ValidationStatus.PASSED)
 
+    def test_optional_checksum_placeholder_is_a_warning(self) -> None:
+        manifest = complete_manifest()
+        manifest["checksum_sha256"] = "example-checksum"
+
+        report = validate_manifest(manifest)
+
+        self.assertEqual(report.status, ValidationStatus.WARNING)
+        self.assertIn(
+            "field:checksum_sha256",
+            [issue.location for issue in report.issues],
+        )
+
     def test_non_mapping_input_returns_structured_error(self) -> None:
         report = validate_manifest([])  # type: ignore[arg-type]
 

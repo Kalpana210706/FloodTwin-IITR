@@ -222,7 +222,17 @@ def validate_manifest(manifest: Mapping[str, Any]) -> ValidationReport:
             )
 
     checksum = manifest.get("checksum_sha256")
-    if checksum is not None and not _is_placeholder(checksum):
+    if checksum is not None and _is_placeholder(checksum):
+        issues.append(
+            ValidationIssue(
+                severity=ValidationSeverity.WARNING,
+                rule_id="manifest.field.incomplete",
+                message="Replace the checksum placeholder or omit the optional checksum.",
+                location="field:checksum_sha256",
+                details={"field": "checksum_sha256"},
+            )
+        )
+    elif checksum is not None:
         if not isinstance(checksum, str) or not _SHA256_PATTERN.fullmatch(checksum):
             issues.append(
                 ValidationIssue(

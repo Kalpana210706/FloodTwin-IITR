@@ -126,6 +126,14 @@ def validate_vector(
     """
     base_info = _base_dataset_info(path)
 
+    if isinstance(layer, bool):
+        return _error_report(
+            base_info,
+            "vector.open.failed",
+            "Requested vector layer index must be an integer, not a boolean.",
+            details={"requested_layer_type": "bool"},
+        )
+
     try:
         import fiona
         from fiona.crs import to_string as fiona_crs_to_string

@@ -86,12 +86,15 @@ The implementation will focus on:
 
 ### 3. Proposed Tools and Technologies
 
-- Python
-- Rasterio for raster data inspection.
-- GeoPandas for vector data handling.
-- PyProj for coordinate reference system operations.
+- Python standard library for shared reports, manifest checks, and `unittest` tests.
+- Rasterio for read-only raster metadata inspection.
+- Fiona and Shapely (optional) for read-only vector inspection and geometry validity.
 
-The final technology choices will follow project requirements and mentor approval.
+GeoPandas and PyProj were initial candidates but are not dependencies of the
+current validation component. The component does not transform CRS or preprocess
+datasets. Maintainers should confirm dependency and integration choices during
+review; future processing tools remain subject to project requirements and
+mentor approval.
 
 ### 4. Data Requirements
 

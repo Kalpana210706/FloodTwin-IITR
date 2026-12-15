@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 import importlib.util
 import json
 import subprocess
@@ -9,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from geospatial.validation import (
     ValidationStatus,
@@ -49,6 +51,23 @@ class UnifiedValidationApiTests(unittest.TestCase):
         self.assertEqual(report.dataset.dataset_id, "api-test")
         self.assertEqual(json.loads(report.to_json())["summary"]["status"], "passed")
 
+    def test_manifest_dispatch_combines_incomplete_warnings_and_invalid_errors(self) -> None:
+        report = validate_dataset(
+            {
+                "dataset_id": "partial-record",
+                "name": "Partial record",
+                "accessed_on": "not-a-date",
+                "checksum_sha256": "not-a-checksum",
+            },
+            input_type="manifest",
+        )
+
+        rule_ids = {issue.rule_id for issue in report.issues}
+        self.assertEqual(report.status, ValidationStatus.ERROR)
+        self.assertIn("manifest.field.incomplete", rule_ids)
+        self.assertIn("manifest.field.invalid", rule_ids)
+        self.assertTrue(report.validation_completed)
+
     def test_raster_dispatch_integration(self) -> None:
         if importlib.util.find_spec("rasterio") is None:
             self.skipTest("Rasterio is optional")
@@ -75,6 +94,32 @@ class UnifiedValidationApiTests(unittest.TestCase):
 
         self.assertEqual(report.status, ValidationStatus.PASSED)
         self.assertEqual(report.dataset.data_type, "raster")
+
+    def test_raster_dispatch_preserves_validator_findings(self) -> None:
+        if importlib.util.find_spec("rasterio") is None:
+            self.skipTest("Rasterio is optional")
+        import numpy as np
+        import rasterio
+        from affine import Affine
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "no_crs.tif"
+            with rasterio.open(
+                path,
+                "w",
+                driver="GTiff",
+                width=2,
+                height=2,
+                count=1,
+                dtype="uint8",
+                transform=Affine(1, 0, 0, 0, -1, 2),
+            ) as target:
+                target.write(np.ones((2, 2), dtype="uint8"), 1)
+
+            report = validate_dataset(path, input_type="raster")
+
+        self.assertEqual(report.status, ValidationStatus.WARNING)
+        self.assertIn("raster.crs.missing", [issue.rule_id for issue in report.issues])
 
     def test_vector_dispatch_integration(self) -> None:
         if (
@@ -104,6 +149,23 @@ class UnifiedValidationApiTests(unittest.TestCase):
         self.assertEqual(report.status, ValidationStatus.PASSED)
         self.assertEqual(report.dataset.metadata["vector"]["layer_name"], "points")
 
+    def test_vector_dispatch_preserves_structured_open_error(self) -> None:
+        if (
+            importlib.util.find_spec("fiona") is None
+            or importlib.util.find_spec("shapely") is None
+        ):
+            self.skipTest("Fiona and Shapely are optional")
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "not_a_vector.gpkg"
+            path.write_text("not a GeoPackage", encoding="utf-8")
+
+            report = validate_dataset(path, input_type="vector")
+
+        self.assertEqual(report.status, ValidationStatus.ERROR)
+        self.assertEqual(report.issues[0].rule_id, "vector.open.failed")
+        self.assertTrue(report.validation_completed)
+
     def test_unsupported_input_type_is_structured_error(self) -> None:
         report = validate_dataset("data.tif", input_type="unknown")
 
@@ -116,6 +178,21 @@ class UnifiedValidationApiTests(unittest.TestCase):
 
         self.assertEqual(report.status, ValidationStatus.ERROR)
         self.assertEqual(report.issues[0].rule_id, "validation.input_type.unsupported")
+
+    def test_missing_optional_fiona_is_structured_through_unified_api(self) -> None:
+        real_import = builtins.__import__
+
+        def without_fiona(name: str, *args: object, **kwargs: object) -> object:
+            if name == "fiona":
+                raise ModuleNotFoundError("No module named 'fiona'", name="fiona")
+            return real_import(name, *args, **kwargs)
+
+        with patch("builtins.__import__", side_effect=without_fiona):
+            report = validate_dataset("missing.gpkg", input_type="vector")
+
+        self.assertEqual(report.status, ValidationStatus.ERROR)
+        self.assertEqual(report.issues[0].rule_id, "vector.dependencies.missing")
+        self.assertTrue(report.validation_completed)
 
     def test_invalid_source_and_layer_arguments_are_structured_errors(self) -> None:
         invalid_raster = validate_dataset({}, input_type="raster")

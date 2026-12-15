@@ -383,6 +383,14 @@ class VectorValidationTests(unittest.TestCase):
             self.assertEqual(ambiguous_report.issues[0].rule_id, "vector.open.failed")
             self.assertEqual(selected_report.dataset.metadata["vector"]["layer_name"], "lines")
 
+    def test_boolean_layer_index_is_rejected(self) -> None:
+        """Reject bool, despite bool being a subclass of int in Python."""
+        report = validate_vector("unused.gpkg", layer=True)
+
+        self.assertEqual(report.status, ValidationStatus.ERROR)
+        self.assertEqual(report.issues[0].rule_id, "vector.open.failed")
+        self.assertEqual(report.issues[0].details["requested_layer_type"], "bool")
+
     def test_unreadable_input_returns_structured_error(self) -> None:
         """Return an error report rather than raising for a non-vector file."""
         with tempfile.TemporaryDirectory() as directory:
