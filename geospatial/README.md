@@ -17,3 +17,12 @@ Install the optional vector dependencies with
 `python -m pip install -r requirements-vector.txt`. Fiona and Shapely are
 imported only when vector validation is called; the shared report models do not
 require them.
+
+Manifest metadata can be checked with
+`geospatial.validation.manifest.validate_manifest(mapping)`. Pass it a mapping
+loaded from `data/manifests/dataset-template.yml`; YAML parsing is left to the
+caller, so this check adds no parser dependency. Missing required provenance
+fields (including licence terms) and untouched template values are warnings.
+Invalid dates, SHA-256 syntax, and documented list fields are errors. It does
+not enforce a target CRS, resolution, licence choice, or other project-specific
+dataset value.
