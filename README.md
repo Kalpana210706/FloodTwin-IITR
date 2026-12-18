@@ -78,7 +78,9 @@ This contribution proposes a reusable workflow to inspect and validate geospatia
 The implementation will focus on:
 
 - Inspecting raster and vector datasets and extracting their metadata.
-- Checking CRS information and coordinate system consistency.
+- Recording CRS metadata and reporting when it is missing. CRS compatibility,
+  suitability, equivalence, and cross-dataset comparison are outside the current
+  validation component.
 - Validating raster resolution, dimensions, data types, and no-data values.
 - Checking vector geometries for invalid or empty features.
 - Verifying the availability of essential dataset metadata and provenance information.
